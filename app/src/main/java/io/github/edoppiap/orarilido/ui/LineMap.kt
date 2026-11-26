@@ -491,6 +491,20 @@ fun LineMap(
         scope.launch { applyFraming(target, 600) }
     }
 
+    // ---- "Cambio di inquadratura" che nessuno deve interrompere ----
+    // In Go arriva una posizione al secondo e ognuna faceva ripartire l'animazione:
+    // fissando una fermata lontana lo zoom ricominciava di continuo, andava a
+    // scatti e non arrivava mai. Ora il cambio (fermata fissata, tendina che cambia
+    // altezza) usa la posizione DI QUEL MOMENTO e, finché non finisce, la mappa
+    // non insegue le posizioni nuove. Finito, il seguire riprende da solo.
+    // (Un dito sulla mappa la interrompe comunque: lì vince l'utente.)
+    var transitionJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    fun startTransition(target: RecenterTarget, durationMs: Int) {
+        transitionJob?.cancel()
+        transitionJob = scope.launch { applyFraming(target, durationMs) }
+    }
+    val transitionRunning: () -> Boolean = { transitionJob?.isActive == true }
+
     // Modalità Go: entrando, inquadratura "tu + prossime fermate". Anche fissando
     // (o sbloccando) una fermata si torna lì, pure se avevi spostato la mappa:
     // vuoi vedere il tratto fino a lì. Uscendo da Go la mappa resta dov'è.
@@ -506,8 +520,15 @@ fun LineMap(
     LaunchedEffect(userLocation, goStations, goPinnedId, mapLoaded, nearestStation?.id) {
         if (!mapLoaded) return@LaunchedEffect
         val goKey = goActive to goPinnedId
-        if (goActive && goKey != lastGoKey) framing = RecenterTarget.USER_AND_STATION
+        val goChanged = goActive && goKey != lastGoKey
         lastGoKey = goKey
+        if (goChanged) {
+            // Entrata in Go o fermata fissata/sbloccata: un unico movimento deciso.
+            framing = RecenterTarget.USER_AND_STATION
+            startTransition(RecenterTarget.USER_AND_STATION, 900)
+            return@LaunchedEffect
+        }
+        if (transitionRunning()) return@LaunchedEffect  // lasciamolo finire
         val current = framing
         if (mapLoaded && (current == RecenterTarget.USER || current == RecenterTarget.USER_AND_STATION)) {
             // In Go la posizione cambia ogni secondo: un movimento appena più
@@ -573,7 +594,12 @@ fun LineMap(
                 if (bottomPadding == appliedPadding) return@MapEffect
                 // Se il dito sta ancora spostando la mappa, aspettiamo che finisca:
                 // spostare la camera durante il gesto lo farebbe "scattare".
-                androidx.compose.runtime.snapshotFlow { cameraState.isMoving }.first { !it }
+                // SOLO il dito: in Go la camera si muove sempre (una posizione al
+                // secondo), e aspettare che si fermi voleva dire aspettare per sempre
+                // (per questo a mappa piena l'inquadratura non cambiava).
+                androidx.compose.runtime.snapshotFlow {
+                    cameraState.isMoving && cameraState.cameraMoveStartedReason == CameraMoveStartedReason.GESTURE
+                }.first { !it }
                 val newPx = with(density) { bottomPadding.roundToPx() }
                 if (mapLoaded && mapSize.height > 0) {
                     val keep = map.projection.fromScreenLocation(
@@ -583,7 +609,7 @@ fun LineMap(
                     map.moveCamera(CameraUpdateFactory.newLatLng(keep))
                 }
                 appliedPadding = bottomPadding  // ora anche Compose sa del nuovo spazio
-                framing?.let { applyFraming(it, 500) }
+                framing?.let { startTransition(it, 500) }
             }
             if (linePoints.isNotEmpty()) {
                 Polyline(points = linePoints, color = lineColor, width = with(density) { 5.dp.toPx() })
