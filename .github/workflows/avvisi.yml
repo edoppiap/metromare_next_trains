@@ -23,10 +23,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Codice (lo script)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Ramo dati
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: dati
           path: dati
