@@ -1,9 +1,21 @@
 {
-  "updated": "2026-11-24T21:51",
+  "updated": "2026-11-30T17:09",
   "alerts": [
     {
+      "id": 5961,
+      "modified": "2026-11-30T15:56:36",
+      "level": "urgente",
+      "title": "Template sciopero (clona – no edit)",
+      "link": "https://cotralspa.it/avvisi/template-sciopero-clona-no-edit/",
+      "end": null,
+      "trainStrikeBands": [
+        "08:30-16:59",
+        "20:00-23:59"
+      ]
+    },
+    {
       "id": 6007,
-      "modified": "2026-11-24T17:06:46",
+      "modified": "2026-11-30T14:06:09",
       "level": "urgente",
       "title": "Sciopero Venerdì 4 dicembre",
       "link": "https://cotralspa.it/avvisi/sciopero-venerdi-4-dicembre/",
