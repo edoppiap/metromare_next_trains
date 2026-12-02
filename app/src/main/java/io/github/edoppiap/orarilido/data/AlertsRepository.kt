@@ -58,7 +58,7 @@ class AlertsRepository(context: Context) {
 }
 
 /** Legge al massimo [max] byte; null se il contenuto è più lungo. */
-private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray? {
+internal fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray? {
     val out = java.io.ByteArrayOutputStream()
     val buf = ByteArray(8 * 1024)
     while (true) {

@@ -389,7 +389,18 @@ private fun MapLayer(
         val vaiSpace by androidx.compose.animation.core.animateFloatAsState(
             if (state.canGo) vaiSpacePx else 0f, tween(300), label = "vaiSpace",
         )
-        if (showMap) {
+        if (showMap && state.newMap) {
+            // Solo build di prova: la mappa nuova (per ora solo linea e stazioni).
+            OsmLineMap(
+                stations = state.stations,
+                highlightedIds = state.highlightedIds,
+                night = mapNight,
+                bottomPadding = bottomPadding,
+                onMapGesture = onMapGesture,
+                onStationClick = onStationClick,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (showMap) {
             LineMap(
                 stations = state.stations,
                 highlightedIds = state.highlightedIds,

@@ -52,6 +52,10 @@ android {
             // Senza la chiave (es. su un altro PC) si firma con quella di debug,
             // così il progetto compila comunque.
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // Solo telefoni a 64 bit (quasi tutti quelli degli ultimi anni, S23 compreso):
+            // il motore della mappa (MapLibre) pesa ~12 MB per ogni tipo di processore.
+            // Deciso il 02/12. Per il Play Store si userà il formato AAB.
+            ndk { abiFilters += "arm64-v8a" }
             optimization {
                 // R8 ottimizza e riduce tutto il codice (nostro + librerie).
                 // NB: limitarlo ad alcuni pacchetti (packageScope, come nel modello
@@ -81,6 +85,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.maps.compose)
+    // Mappa nostra (dati OpenStreetMap, piastrelle offline): sostituirà Google Maps.
+    implementation(libs.maplibre)
     implementation(libs.play.services.location)
     constraints {
         // play-services-location porta con sé un androidx.fragment molto vecchio,

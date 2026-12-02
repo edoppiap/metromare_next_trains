@@ -88,6 +88,8 @@ data class MainUiState(
     val busStops: List<BusStopUi> = emptyList(),
     /** Sciopero oggi: riga in cima alla tendina (null = giorno normale). */
     val strike: StrikeDay? = null,
+    /** Voce "In prova" del menu: mappa nuova (MapLibre + OpenStreetMap) al posto di Google. */
+    val newMap: Boolean = false,
 )
 
 /** Una fermata del bus sostitutivo sulla mappa; il tocco mostra [title] e [detail]. */
@@ -366,6 +368,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             busStops = busStopsUi(p),
             // Lo sciopero vale per il giorno di oggi: se è finito (o non è oggi), niente riga.
             strike = strike?.takeIf { it.date == now.toLocalDate() && !now.isAfter(it.end) },
+            newMap = newMap,
         )
         if (dayRequest != null) buildDay()  // aggiorna anche "passati / prossimo" nella giornata
     }
@@ -621,6 +624,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stopSimulation() {
         simulation?.cancel()
+    }
+
+    /** Voce "In prova" del menu: passa dalla mappa Google a quella nuova e viceversa (non salvato). */
+    private var newMap = false
+    fun toggleNewMap() {
+        newMap = !newMap
+        refresh()
     }
 
     /** Selettore "Vicina | Preferite". La scelta viene ricordata. */
