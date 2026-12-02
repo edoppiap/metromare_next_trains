@@ -1,0 +1,71 @@
+# Mappa dell'app: due volte al mese GitHub scarica i dati OpenStreetMap del
+# Lazio, rifà le piastrelle con Planetiler e le pubblica nel ramo "mappa"
+# (un solo commit, sostituito ogni volta). L'app controlla una volta al giorno
+#   https://raw.githubusercontent.com/edoppiap/metromare_next_trains/mappa/mappa.json
+# e scarica il file nuovo se la versione è cambiata.
+#
+# Modifica importante su OSM (es. un nuovo ponte pedonale)? Actions → "Mappa"
+# → "Run workflow": la mappa nuova arriva agli utenti entro un giorno.
+# (I dati del sito openstreetmap.fr si aggiornano circa una volta al giorno:
+# meglio lanciarlo il giorno DOPO la modifica.)
+name: Mappa
+
+on:
+  schedule:
+    # Giorni 1 e 15 del mese alle 03:23 UTC (minuto "strano": GitHub è meno carico).
+    - cron: "23 3 1,15 * *"
+  workflow_dispatch:        # pulsante "Run workflow" per lanciarlo a mano
+
+permissions:
+  contents: write           # serve per scrivere il ramo "mappa"
+
+concurrency: mappa          # mai due lanci insieme
+
+jobs:
+  mappa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Codice (schema delle piastrelle e script)
+        uses: actions/checkout@v5
+
+      - name: Java 21 (per Planetiler)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Planetiler 0.10.2 (controllato con l'impronta)
+        run: |
+          mkdir -p osm
+          curl -fsSL -o osm/planetiler.jar \
+            https://github.com/onthegomap/planetiler/releases/download/v0.10.2/planetiler.jar
+          echo "f310bd0413e2e4512b27f4046d418664e8e1d3bf31603c2a70e23de06c167e4d  osm/planetiler.jar" | sha256sum -c
+
+      - name: Dati OpenStreetMap del Lazio (~130 MB, controllati con md5)
+        working-directory: osm
+        run: |
+          curl -fsSL -O https://download.openstreetmap.fr/extracts/europe/italy/lazio.osm.pbf
+          curl -fsSL -O https://download.openstreetmap.fr/extracts/europe/italy/lazio.osm.pbf.md5
+          md5sum -c lazio.osm.pbf.md5
+
+      - name: Piastrelle (stessi parametri di tools/map/LEGGIMI.md)
+        run: |
+          java -Xmx4g -jar osm/planetiler.jar generate-custom \
+            --schema=tools/map/orari_tiles.yml \
+            --osm_path=osm/lazio.osm.pbf \
+            --bounds=12.22,41.68,12.66,42.02 --maxzoom=14 \
+            --output=osm/orari.pmtiles --tmpdir=osm/tmp --force
+          # Controllo di buon senso: oggi sono ~18 MB. Molto meno o molto di più
+          # = qualcosa è andato storto: il workflow fallisce (arriva una mail) e
+          # gli utenti tengono la mappa di prima.
+          size=$(stat -c %s osm/orari.pmtiles)
+          echo "Piastrelle: $size byte"
+          [ "$size" -gt 10000000 ] && [ "$size" -lt 60000000 ]
+
+      - name: Pubblica nel ramo "mappa"
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 -I tools/map/publish.py osm/orari.pmtiles --osm-date "$(date -u +%F)"
+          git push -f origin mappa
