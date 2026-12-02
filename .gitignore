@@ -28,6 +28,10 @@ CLAUDE.md
 # Copie di pagine ufficiali (Cotral, Astral): solo riferimento locale
 fonti/
 
+# Piastrelle della mappa: NON vanno nell'APK (si scaricano dal ramo "mappa",
+# vedi tools/map/LEGGIMI.md). La riga resta per non includerle per sbaglio.
+app/src/main/assets/map/*.pmtiles
+
 # File compilati di Python e impostazioni locali di Android Studio
 __pycache__/
 *.pyc

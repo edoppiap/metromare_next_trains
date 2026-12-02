@@ -1,0 +1,381 @@
+# Piastrelle vettoriali della mappa di Orari Metromare (Planetiler, schema YAML).
+#
+# Cosa contiene: strade (con classe "piedi e bici", fondo, galleria/ponte,
+# marciapiedi), verde e usi del suolo, acqua, edifici, ferrovie, ingressi
+# delle stazioni, strisce, nomi dei quartieri. Il MARE non è qui: lo fa
+# tools/map/sea.py (dalla linea di costa) in un file GeoJSON a parte.
+#
+# Come rigenerare (vedi tools/map/LEGGIMI.md):
+#   java -jar fonti/osm/planetiler-0.10.2.jar generate-custom \
+#     --schema=tools/map/orari_tiles.yml \
+#     --osm_path=fonti/osm/lazio-latest.osm.pbf \
+#     --bounds=12.22,41.68,12.66,42.02 --maxzoom=14 \
+#     --output=fonti/osm/orari.pmtiles --force
+#
+# Le classi sono le stesse dell'anteprima (claude.ai/artifact/84sJehUD3hJaf8pc7TqJ3A):
+# lo stile (assets/map/style_*.json) decide colori e larghezze per zoom.
+
+schema_name: Orari Metromare
+schema_description: Mappa per chi va a piedi o in bici, zona Roma-Ostia
+attribution: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+
+sources:
+  osm:
+    type: osm
+    local_path: fonti/osm/lazio-latest.osm.pbf
+
+definitions:
+  big_roads: &big_roads [motorway, motorway_link, trunk, trunk_link, primary, primary_link,
+                         secondary, secondary_link, tertiary, tertiary_link]
+  unpaved: &unpaved [unpaved, ground, dirt, earth, grass, gravel, fine_gravel, compacted, sand,
+                     mud, pebblestone, woodchips, grass_paver, rock]
+
+layers:
+  # ------------------------------------------------------------------ strade
+  - id: roads
+    features:
+      - source: osm
+        geometry: line
+        include_when:
+          highway: [motorway, motorway_link, trunk, trunk_link, primary, primary_link,
+                    secondary, secondary_link, tertiary, tertiary_link, unclassified,
+                    residential, road, living_street, pedestrian, service, track,
+                    footway, path, bridleway, steps, cycleway, corridor]
+        exclude_when:
+          __any__:
+            - area: "yes"
+            - highway: [proposed, construction]
+        # da che zoom il dato è nelle piastrelle (quando si VEDE lo decide lo stile)
+        min_zoom:
+          default_value: 13
+          overrides:
+            8:
+              highway: [motorway, motorway_link, trunk, trunk_link, primary, primary_link]
+            10:
+              highway: [secondary, secondary_link]
+            11:
+              highway: [tertiary, tertiary_link, cycleway]
+              bicycle: designated
+            14:
+              highway: [service, corridor]
+        attributes:
+          - key: class
+            value:
+              - if:
+                  highway: [motorway, motorway_link, trunk, trunk_link, primary, primary_link]
+                value: major
+              - if:
+                  highway: [secondary, secondary_link]
+                value: secondary
+              - if:
+                  highway: [tertiary, tertiary_link]
+                value: tertiary
+              - if:
+                  highway: cycleway
+                value: cycle
+              - if:
+                  __all__:
+                    - highway: [path, footway, track, bridleway]
+                    - bicycle: designated
+                value: cycle
+              - if:
+                  highway: [unclassified, residential, road]
+                value: minor
+              - if:
+                  highway: living_street
+                value: living
+              - if:
+                  highway: pedestrian
+                value: pedestrian
+              - if:
+                  __all__:
+                    - highway: service
+                    - service: [parking_aisle, driveway]
+                value: aisle
+              - if:
+                  highway: service
+                value: service
+              - if:
+                  highway: track
+                value: track
+              - if:
+                  highway: steps
+                value: steps
+              - else: foot
+          - key: name
+            tag_value: name
+          - key: ref
+            tag_value: ref
+          # galleria o ponte (sottopassi: anche layer negativo senza tunnel)
+          - key: brunnel
+            value:
+              - if:
+                  tunnel: ["yes", building_passage, culvert]
+                value: tunnel
+              - if:
+                  __all__:
+                    - layer: ["-1", "-2", "-3", "-4", "-5"]
+                    - bridge: ""
+                value: tunnel
+              - if:
+                  __all__:
+                    - bridge: __any__
+                    - __not__:
+                        bridge: "no"
+                value: bridge
+          # fondo sterrato: dal tag surface; senza tag, path e track (non grade1) = sterrati
+          - key: unpaved
+            type: boolean
+            value:
+              - if:
+                  surface: *unpaved
+                value: true
+              - if:
+                  __all__:
+                    - surface: ""
+                    - highway: path
+                value: true
+              - if:
+                  __all__:
+                    - surface: ""
+                    - highway: track
+                    - __not__:
+                        tracktype: grade1
+                value: true
+              - else: false
+          - key: footway
+            tag_value: footway
+            include_when:
+              footway: [sidewalk, crossing]
+          - key: private
+            type: boolean
+            value: true
+            include_when:
+              __any__:
+                - access: [private, "no"]
+                - foot: private
+          # ciclopedonale non separata (bici e pedoni insieme)
+          - key: shared
+            type: boolean
+            value: true
+            include_when:
+              __all__:
+                - foot: [designated, "yes"]
+                - __not__:
+                    segregated: "yes"
+          # corsia ciclabile disegnata sulla strada
+          - key: bikelane
+            type: boolean
+            value: true
+            include_when:
+              __any__:
+                - cycleway: [lane, track, shared_lane]
+                - "cycleway:both": [lane, track, shared_lane]
+                - "cycleway:left": [lane, track, shared_lane]
+                - "cycleway:right": [lane, track, shared_lane]
+          # marciapiedi: solo strade grandi (altrove il tag manca quasi sempre)
+          - key: sidewalk
+            tag_value: sidewalk
+            include_when:
+              highway: *big_roads
+          # per la larghezza vera: lo stile usa width, se no corsie, se no il tipo
+          - key: width
+            tag_value: width
+            type: double
+          - key: lanes
+            tag_value: lanes
+            type: integer
+          - key: oneway
+            type: boolean
+            value: true
+            include_when:
+              __any__:
+                - oneway: ["yes", "1", "-1"]
+                - junction: roundabout
+                - highway: "%_link"
+    tile_post_process:
+      merge_line_strings:
+        min_length: 0
+        min_length_at_max_zoom: 0
+        tolerance: 0.5
+        tolerance_at_max_zoom: 0.0625
+        buffer: 4
+
+  # aree pedonali (piazze disegnate come area)
+  - id: pedarea
+    features:
+      - source: osm
+        geometry: polygon
+        min_zoom: 13
+        include_when:
+          __all__:
+            - highway: [pedestrian, footway]
+            - area: "yes"
+
+  # ------------------------------------------------------------------ suolo
+  - id: landuse
+    features:
+      - source: osm
+        geometry: polygon
+        min_size: 1
+        include_when:
+          landuse: [residential, commercial, retail, industrial, railway, construction, brownfield,
+                    farmland, orchard, vineyard, farmyard, allotments, greenfield, grass, meadow,
+                    village_green, recreation_ground, forest, cemetery]
+          leisure: [park, garden, dog_park, nature_reserve, golf_course, pitch, track,
+                    sports_centre, stadium, playground, swimming_pool]
+          natural: [wood, scrub, grassland, heath, sand, beach, wetland]
+          amenity: [school, university, college, kindergarten, hospital, parking, place_of_worship]
+        min_zoom:
+          default_value: 12
+          overrides:
+            9:
+              landuse: forest
+              natural: wood
+              leisure: [park, nature_reserve]
+            10:
+              landuse: [residential, industrial, farmland]
+            14:
+              amenity: parking
+              leisure: [playground, pitch, swimming_pool]
+        attributes:
+          - key: class
+            value:
+              - if: { landuse: residential }
+                value: residential
+              - if: { landuse: [commercial, retail] }
+                value: commercial
+              - if: { landuse: industrial }
+                value: industrial
+              - if: { landuse: railway }
+                value: railland
+              - if: { landuse: [construction, brownfield] }
+                value: construction
+              - if: { landuse: [farmland, orchard, vineyard, farmyard, allotments, greenfield] }
+                value: farmland
+              - if:
+                  landuse: [grass, meadow, village_green, recreation_ground]
+                  natural: [grassland, heath]
+                value: grass
+              - if:
+                  landuse: forest
+                  natural: [wood, scrub]
+                value: wood
+              - if: { landuse: cemetery }
+                value: cemetery
+              - if: { leisure: [park, garden, dog_park, nature_reserve, golf_course] }
+                value: park
+              - if: { leisure: [pitch, track, sports_centre, stadium, playground, swimming_pool] }
+                value: pitch
+              - if: { natural: [sand, beach] }
+                value: sand
+              - if: { natural: wetland }
+                value: wetland
+              - if: { amenity: parking }
+                value: parking
+              - else: institution
+
+  # ------------------------------------------------------------------ acqua
+  - id: water
+    features:
+      - source: osm
+        geometry: polygon
+        min_zoom: 8
+        min_size: 1
+        include_when:
+          natural: water
+          waterway: riverbank
+          landuse: [reservoir, basin]
+  - id: waterway
+    features:
+      - source: osm
+        geometry: line
+        include_when:
+          waterway: [river, canal, stream, ditch, drain]
+        exclude_when:
+          tunnel: [culvert, "yes"]
+        min_zoom:
+          default_value: 13
+          overrides:
+            8: { waterway: river }
+            11: { waterway: canal }
+        attributes:
+          - key: class
+            tag_value: waterway
+          - key: name
+            tag_value: name
+
+  # ------------------------------------------------------------------ edifici
+  - id: buildings
+    features:
+      - source: osm
+        geometry: polygon
+        min_zoom: 14
+        include_when:
+          building: __any__
+        exclude_when:
+          building: ["no", roof]
+
+  # ------------------------------------------------------------------ ferrovie
+  - id: rail
+    features:
+      - source: osm
+        geometry: line
+        min_zoom: 9
+        include_when:
+          railway: [rail, light_rail, subway, narrow_gauge, tram]
+        exclude_when:
+          service: [yard, siding, spur, crossover]
+        attributes:
+          - key: brunnel
+            value:
+              - if: { tunnel: __any__ }
+                value: tunnel
+              - if: { bridge: __any__ }
+                value: bridge
+          - key: class
+            tag_value: railway
+  - id: platform
+    features:
+      - source: osm
+        geometry: polygon
+        min_zoom: 14
+        include_when:
+          railway: platform
+          public_transport: platform
+
+  # ------------------------------------------------------------------ punti
+  - id: entrances
+    features:
+      - source: osm
+        geometry: point
+        min_zoom: 14
+        include_when:
+          railway: [train_station_entrance, subway_entrance]
+  - id: crossings
+    features:
+      - source: osm
+        geometry: point
+        min_zoom: 14
+        include_when:
+          highway: crossing
+        attributes:
+          - key: crossing
+            tag_value: crossing
+  - id: places
+    features:
+      - source: osm
+        geometry: point
+        include_when:
+          place: [town, village, suburb, quarter, neighbourhood, hamlet]
+        min_zoom:
+          default_value: 13
+          overrides:
+            9: { place: town }
+            10: { place: [suburb, village] }
+            12: { place: quarter }
+        attributes:
+          - key: class
+            tag_value: place
+          - key: name
+            tag_value: name
