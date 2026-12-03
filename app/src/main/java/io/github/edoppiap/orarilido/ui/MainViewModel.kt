@@ -55,7 +55,7 @@ data class MainUiState(
     val primaryCards: List<StationCardUi> = emptyList(),
     /** Schede di tutte le altre stazioni, per distanza (per ora: fermate sulla linea). */
     val otherCards: List<StationCardUi> = emptyList(),
-    /** Stazioni evidenziate sulla mappa = quelle in primo piano. */
+    /** Stazione evidenziata sulla mappa (una sola, bordo corallo). */
     val highlightedIds: Set<String> = emptySet(),
     val favorites: Set<String> = emptySet(),
     val stations: List<Station> = emptyList(),
@@ -349,7 +349,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             mode = mode,
             primaryCards = primary.map { buildCard(p, it, now, go == null) },
             otherCards = others.map { buildCard(p, it, now, go == null) },
-            highlightedIds = if (onTrain != null) onTrain.ahead.map { it.station.id }.toSet() else primaryIds,
+            // Sulla mappa UNA sola stazione evidenziata: in Go la fermata in cima
+            // (fissata, se no la prossima); altrimenti quella di riferimento
+            // (senza GPS: la prima in primo piano).
+            highlightedIds = setOfNotNull(
+                if (go != null) go.stripStop?.stationId else (focus ?: primary.firstOrNull())?.id
+            ),
             favorites = favorites,
             stations = p.stations,
             validFrom = p.validFrom.format(DATE),

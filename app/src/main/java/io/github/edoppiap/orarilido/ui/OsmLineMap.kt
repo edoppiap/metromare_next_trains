@@ -64,6 +64,8 @@ import io.github.edoppiap.orarilido.ui.theme.BackgroundDark
 import io.github.edoppiap.orarilido.ui.theme.Blue
 import io.github.edoppiap.orarilido.ui.theme.BlueDark
 import io.github.edoppiap.orarilido.ui.theme.Card
+import io.github.edoppiap.orarilido.ui.theme.Coral
+import io.github.edoppiap.orarilido.ui.theme.CoralDark
 import io.github.edoppiap.orarilido.ui.theme.CardDark
 import io.github.edoppiap.orarilido.ui.theme.Grey
 import io.github.edoppiap.orarilido.ui.theme.GreyDark
@@ -77,6 +79,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -176,6 +179,12 @@ fun OsmLineMap(
     var style by remember { mutableStateOf<Style?>(null) }
     /** Il primo stile è caricato: da qui la mappa "c'è" (come onMapLoaded di Google). */
     var mapLoaded by remember { mutableStateOf(false) }
+    /**
+     * Le piastrelle sullo schermo sono DISEGNATE (non solo lo stile caricato).
+     * Lo zoom iniziale aspetta questo: partendo prima si muoverebbe un fondo
+     * uniforme e l'animazione non si vedrebbe.
+     */
+    var mapDrawn by remember { mutableStateOf(false) }
     // Stato della camera, aggiornato dai listener della mappa.
     var moving by remember { mutableStateOf(false) }
     var gestureMoving by remember { mutableStateOf(false) }
@@ -197,6 +206,19 @@ fun OsmLineMap(
 
     val configuration = LocalConfiguration.current
     LaunchedEffect(mapView) {
+        // Primo fotogramma "completo" (tutte le piastrelle sullo schermo caricate)
+        // dopo lo stile = linea intera disegnata. NON si usa "mappa ferma" (idle):
+        // il pallino e il cono si aggiornano di continuo e quella arrivava dopo 3 s.
+        val drawnListener = object : MapView.OnDidFinishRenderingFrameListener {
+            override fun onDidFinishRenderingFrame(fully: Boolean, encodingMs: Double, renderingMs: Double) {
+                if (fully && mapLoaded && !mapDrawn) {
+                    mapDrawn = true
+                    logStartup("Mappa nuova: piastrelle disegnate")
+                    mapView.post { mapView.removeOnDidFinishRenderingFrameListener(this) }
+                }
+            }
+        }
+        mapView.addOnDidFinishRenderingFrameListener(drawnListener)
         mapView.getMapAsync { m ->
             m.uiSettings.apply {
                 isCompassEnabled = false        // abbiamo la nostra bussola
@@ -358,10 +380,14 @@ fun OsmLineMap(
         val user = userLocation ?: return@LaunchedEffect
         val station = nearestStation ?: return@LaunchedEffect
         if (!mapLoaded || zoomedToUser) return@LaunchedEffect
+        // Prima si lascia VEDERE la linea intera disegnata, poi si zooma. Tetto di
+        // 1 s: se le piastrelle tardano (es. primo avvio senza mappa) si parte lo stesso.
+        withTimeoutOrNull(FIRST_DRAW_WAIT_MS) { snapshotFlow { mapDrawn }.first { it } }
         zoomedToUser = true
         try {
             if (framing != RecenterTarget.LINE) return@LaunchedEffect   // l'hai già spostata tu
             if (Geo.distanceMeters(user, station) > MAX_ZOOM_DISTANCE_M) return@LaunchedEffect
+            logStartup("Mappa nuova: zoom iniziale partito" + if (mapDrawn) "" else " (senza aspettare le piastrelle)")
             framing = RecenterTarget.USER_AND_STATION
             applyFraming(RecenterTarget.USER_AND_STATION, 800)
         } finally {
@@ -969,6 +995,7 @@ private fun addOverlay(s: Style, night: Boolean, density: Density) {
     val card = (if (night) CardDark else Card).toArgb()
     val grey = (if (night) GreyDark else Grey).toArgb()
     val fillOff = if (night) BackgroundDark.toArgb() else android.graphics.Color.WHITE
+    val coral = (if (night) CoralDark else Coral).toArgb()
     fun stops(vararg zv: Pair<Number, Number>) = Expression.interpolate(
         Expression.linear(), Expression.zoom(), *zv.map { Expression.stop(it.first, it.second) }.toTypedArray()
     )
@@ -1012,10 +1039,12 @@ private fun addOverlay(s: Style, night: Boolean, density: Density) {
     s.addLayer(
         CircleLayer(STATION_DOTS, STATION_SOURCE).withProperties(
             PropertyFactory.circleRadius(stops(9 to 3.5, 12 to 5, 15 to 6.5)),
-            PropertyFactory.circleColor(
-                Expression.switchCase(Expression.get("hl"), Expression.color(blue), Expression.color(fillOff))
+            // Come sul cartello nelle stazioni: tutte vuote dentro, quella
+            // evidenziata (una sola) col bordo corallo invece che blu.
+            PropertyFactory.circleColor(fillOff),
+            PropertyFactory.circleStrokeColor(
+                Expression.switchCase(Expression.get("hl"), Expression.color(coral), Expression.color(blue))
             ),
-            PropertyFactory.circleStrokeColor(blue),
             PropertyFactory.circleStrokeWidth(stops(9 to 2, 15 to 3)),
         ),
     )
@@ -1153,6 +1182,8 @@ private fun loadLinePoints(context: Context): List<Point> {
 
 /** Da questo zoom (alla Google) compaiono i nomi delle stazioni. */
 private const val NAMES_MIN_ZOOM_G = 13f
+/** Attesa massima delle piastrelle disegnate prima dello zoom iniziale. */
+private const val FIRST_DRAW_WAIT_MS = 1000L
 
 private const val ANCHOR = "app-overlay-anchor"
 private const val LINE_SOURCE = "app-line"
