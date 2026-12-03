@@ -96,6 +96,7 @@ class MainActivity : ComponentActivity() {
                 val alerts by alertsViewModel.view.collectAsState()
                 // Sciopero di oggi: gli orari lo usano per la riga in cima e i pallini.
                 androidx.compose.runtime.LaunchedEffect(alerts.strike) { viewModel.setStrike(alerts.strike) }
+                androidx.compose.runtime.LaunchedEffect(alerts.strikeDays) { viewModel.setStrikeDays(alerts.strikeDays) }
                 // Pagina del menu aperta (null = chiuso). "Saveable": sopravvive alla rotazione.
                 var infoPage by rememberSaveable { mutableStateOf<InfoPage?>(null) }
                 // Pagina "Bus sostitutivi" aperta dalla giornata (non dal menu).

@@ -1,6 +1,11 @@
 package io.github.edoppiap.orarilido.ui
 
 import io.github.edoppiap.orarilido.ui.theme.LocalOnBackground
+import io.github.edoppiap.orarilido.alerts.StrikeDay
+import io.github.edoppiap.orarilido.ui.theme.AlertAmber
+import io.github.edoppiap.orarilido.ui.theme.AlertAmberDark
+import io.github.edoppiap.orarilido.ui.theme.LocalDarkTheme
+import androidx.compose.foundation.layout.size
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -87,6 +92,8 @@ data class DayPage(
     val nextHourIndex: Int,
     /** Riga in fondo sul bus sostitutivo (null = nessuna). */
     val busNote: BusNote? = null,
+    /** Sciopero in questo giorno: riga crema sopra gli orari (null = niente). */
+    val strike: StrikeDay? = null,
 )
 
 data class DirectionTab(val direction: Direction, val title: String)
@@ -98,6 +105,8 @@ data class MinuteCell(
     val next: Boolean,
     /** Bus sostitutivo al suo capolinea (lì l'orario è esatto): cartello del bus accanto. */
     val bus: Boolean = false,
+    /** Giorno di sciopero: treno a rischio, pallino ambra accanto ai minuti (come nella tendina). */
+    val atRisk: Boolean = false,
 )
 
 /** "Bus sostitutivo · Parte da Porta San Paolo alle 23:00…" in fondo alla giornata. */
@@ -196,7 +205,12 @@ fun DayScreen(
             key = { it },
         ) { p ->
             val dayPage = page(dateOf(p))
-            if (dayPage != null) DayTable(dayPage, day.selectedDirection, onBusInfo)
+            if (dayPage != null) Column {
+                // Giorno di sciopero: la stessa riga crema della tendina, sopra gli orari.
+                // Sta dentro la pagina, così scorre insieme al giorno.
+                dayPage.strike?.let { StrikeRow(it, it.dayTitle, Modifier.padding(bottom = 8.dp)) }
+                DayTable(dayPage, day.selectedDirection, onBusInfo)
+            }
         }
 
         // Legenda del "?" rosso, solo se nel giorno mostrato ci sono corse da confermare.
@@ -362,6 +376,17 @@ private fun HourLine(hour: HourRow) {
                     fontWeight = if (cell.next) FontWeight.Bold else FontWeight.Normal,
                     color = textColor,
                 )
+                // Treno a rischio sciopero: pallino ambra (sbiadito se già passato).
+                if (cell.atRisk) {
+                    Box(
+                        Modifier
+                            .padding(start = 4.dp)
+                            .size(7.dp)
+                            .alpha(if (cell.past) 0.5f else 1f)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (LocalDarkTheme.current) AlertAmberDark else AlertAmber),
+                    )
+                }
             }
         }
     }

@@ -146,6 +146,16 @@ class AlertsTest {
     }
 
     @Test
+    fun `la giornata intera vede lo sciopero anche dai giorni prima e dopo l'ultima fascia`() {
+        val before = AlertRules.strikeDays(file, at(18, 12, 0))          // due giorni prima
+        assertEquals(listOf(java.time.LocalDate.of(2026, 11, 20)), before.map { it.date })
+        assertEquals("Sciopero · treni a rischio 08:30–16:59 e 20:00–23:59", before.single().dayTitle)
+        assertTrue(before.single().atRisk(at(20, 9, 0)))
+        assertEquals(1, AlertRules.strikeDays(file, at(20, 23, 59)).size) // la sera stessa: c'è ancora
+        assertTrue(AlertRules.strikeDays(file, at(21, 0, 0)).isEmpty())  // finito: sparisce
+    }
+
+    @Test
     fun `senza fasce lette c'e' la riga ma nessun pallino`() {
         val f = AlertsParser.parse(real.replace("\"trainStrikeBands\": [\"08:30-16:59\", \"20:00-23:59\"]", "\"trainStrikeBands\": []"))!!
         val s = AlertRules.strikeToday(f, at(20, 10, 0))!!

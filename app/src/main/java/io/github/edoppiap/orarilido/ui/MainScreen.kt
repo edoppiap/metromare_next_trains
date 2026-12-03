@@ -731,7 +731,7 @@ private fun SheetContent(
  * Stessi colori dell'avviso nel menu (crema, pallino ambra). Tocco = avviso Cotral.
  */
 @Composable
-private fun StrikeRow(strike: StrikeDay) {
+internal fun StrikeRow(strike: StrikeDay, title: String = strike.title, modifier: Modifier = Modifier) {
     val dark = LocalDarkTheme.current
     val bg = if (dark) AlertPaleDark else AlertPale
     val ink = if (dark) AlertInkDark else Ink
@@ -739,7 +739,7 @@ private fun StrikeRow(strike: StrikeDay) {
     val dot = if (dark) AlertAmberDark else AlertAmber
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(bg)
@@ -755,7 +755,7 @@ private fun StrikeRow(strike: StrikeDay) {
                 .background(dot),
         )
         Column(Modifier.weight(1f)) {
-            Text(strike.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink)
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink)
             strike.legend?.let { Text(it, fontSize = 12.sp, color = muted, modifier = Modifier.padding(top = 2.dp)) }
         }
         Text("↗", fontSize = 15.sp, color = muted, modifier = Modifier.padding(start = 8.dp))

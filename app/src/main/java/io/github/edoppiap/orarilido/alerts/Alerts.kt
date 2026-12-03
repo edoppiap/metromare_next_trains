@@ -78,6 +78,8 @@ data class AlertsView(
     val badge: Boolean = false,
     /** Sciopero OGGI (riga in cima alla tendina, pallino sui treni a rischio); null = niente. */
     val strike: StrikeDay? = null,
+    /** Tutti i giorni di sciopero ancora da venire (oggi compreso): li segna la giornata intera. */
+    val strikeDays: List<StrikeDay> = emptyList(),
 )
 
 /**
@@ -108,6 +110,10 @@ data class StrikeDay(
     val title: String
         get() = if (bands.isEmpty()) "Sciopero oggi"
         else "Sciopero oggi · treni a rischio " + joinItalian(bands.map { (a, b) -> "${a.format(HM)}–${b.format(HM)}" })
+
+    /** Nella giornata intera (anche di un altro giorno): "Sciopero · treni a rischio 08:30–16:59 e 20:00–23:59" */
+    val dayTitle: String
+        get() = title.replaceFirst("Sciopero oggi", "Sciopero")
 
     /** La riga sotto spiega il pallino (solo se ci sono pallini da spiegare). */
     val legend: String? get() = if (bands.isEmpty()) null else "● = treno a rischio, potrebbe non passare"
@@ -157,6 +163,7 @@ object AlertRules {
             all = all,
             badge = urgent.any { key(it, now) !in seen },
             strike = strikeToday(file, now),
+            strikeDays = strikeDays(file, now),
         )
     }
 
@@ -175,6 +182,17 @@ object AlertRules {
         if (bands.isNotEmpty() && now.toLocalTime().isAfter(bands.maxOf { it.second })) return null
         return StrikeDay(end.toLocalDate(), bands, a.link, end)
     }
+
+    /**
+     * Tutti gli scioperi dei treni non ancora finiti, uno per giorno (il giorno
+     * della fine, come in [strikeToday]). A differenza della tendina qui non
+     * sparisce dopo l'ultima fascia: nella giornata intera si vede tutto il giorno.
+     */
+    fun strikeDays(file: AlertsFile?, now: LocalDateTime): List<StrikeDay> =
+        valid(file, now)
+            .filter { it.urgent && it.isStrike && it.endTime != null }
+            .map { a -> StrikeDay(a.endTime!!.toLocalDate(), a.trainStrikeBands.mapNotNull { parseBand(it) }, a.link, a.endTime!!) }
+            .distinctBy { it.date }
 
     /** "08:30-16:59" -> 08:30..16:59 (null se non si legge). */
     private fun parseBand(s: String): Pair<LocalTime, LocalTime>? = runCatching {

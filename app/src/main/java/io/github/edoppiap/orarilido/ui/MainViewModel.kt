@@ -284,6 +284,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refresh()
     }
 
+    /** Tutti i giorni di sciopero in arrivo: la giornata intera li segna (riga in cima + pallini). */
+    private var strikeDays: List<StrikeDay> = emptyList()
+
+    fun setStrikeDays(days: List<StrikeDay>) {
+        strikeDays = days
+    }
+
     /** Ricalcola schede e prossimi treni rispetto all'ora attuale. */
     fun refresh() {
         val p = provider ?: return
@@ -722,6 +729,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Il "prossimo" ha senso solo per la giornata in corso.
         val today = serviceToday()
         val next = if (date == today) departures.firstOrNull { !it.first.time.isBefore(now) } else null
+        // Sciopero in quel giorno: stessa regola della tendina (conta la partenza dall'origine).
+        val strikeDay = strikeDays.firstOrNull { it.date == date }
 
         // Raggruppa per ora "di servizio": le corse dopo mezzanotte (ora 24)
         // finiscono in fondo, etichettate "00".
@@ -739,6 +748,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             past = d.time.isBefore(now),
                             next = next?.first == d,
                             bus = isBus,
+                            atRisk = !isBus && strikeDay?.atRisk(d.origin ?: d.time) == true,
                         )
                     },
                 )
@@ -788,6 +798,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 DayType.HOLIDAY -> "Orario festivo"
             },
             hours = hours,
+            strike = strikeDay,
             nextHourIndex = hours.indexOfFirst { h -> h.cells.any { it.next } }.coerceAtLeast(0),
             busNote = busNote,
         )
