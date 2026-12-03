@@ -49,6 +49,13 @@ GTFS_TO_OURS = {
     "RL_CASFUS": "castel_fusano",
     "RL_COLOMBO": "cristoforo_colombo",
 }
+# Differenze col GTFS lasciate APPOSTA: (direzione, stazione) -> minuti del GTFS.
+# Acilia Sud verso Ostia: GTFS e app Cotral 23, PDF Astral e tabellone in
+# stazione 22 (visto dall'utente il 03/12/2026: tabellone :37, noi :38).
+# Teniamo 22: meglio un minuto in anticipo che far perdere il treno.
+# Se il GTFS cambia valore, la differenza torna a essere segnalata.
+KNOWN = {("toOstia", "acilia_sud"): 23}
+
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
 
@@ -167,6 +174,8 @@ def main():
                     # L'app arrotonda per difetto, come l'app Cotral (13,5 -> 13).
                     gtfs_min = int(minutes(x["departure_time"]) - t0)
                     our_min = ours["minutesFromTerminus"][direction].get(station)
+                    if KNOWN.get((direction, station)) == gtfs_min:
+                        continue  # differenza voluta, vedi KNOWN
                     if gtfs_min != our_min and (direction, station, gtfs_min) not in reported:
                         reported.add((direction, station, gtfs_min))  # una riga sola, non una per corsa
                         problems += 1
