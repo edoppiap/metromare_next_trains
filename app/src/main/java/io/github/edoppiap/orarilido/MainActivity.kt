@@ -181,7 +181,7 @@ class MainActivity : ComponentActivity() {
                             InfoScreen(
                                 page,
                                 onNavigate = { infoPage = it },
-                                debugActions = debugActions(state.simulating, state.newMap) {
+                                debugActions = debugActions(state.simulating) {
                                     infoPage = null  // si chiude il menu per vedere la simulazione
                                 },
                                 settingsContent = {
@@ -254,12 +254,11 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Voci in più nel menu, riquadro "In prova": il simulatore di viaggio per
-     * provare la modalità Go da casa (SOLO build di prova) e, finché non
-     * sostituisce Google, la mappa nuova (anche nella release).
+     * provare la modalità Go da casa (SOLO build di prova).
      */
-    private fun debugActions(simulating: Boolean, newMap: Boolean, closeMenu: () -> Unit): List<Pair<String, () -> Unit>> {
+    private fun debugActions(simulating: Boolean, closeMenu: () -> Unit): List<Pair<String, () -> Unit>> {
         val debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        val sim = if (!debuggable) emptyList() else if (simulating) {
+        return if (!debuggable) emptyList() else if (simulating) {
             listOf("Ferma la simulazione" to { viewModel.stopSimulation(); closeMenu() })
         } else {
             listOf(
@@ -267,12 +266,6 @@ class MainActivity : ComponentActivity() {
                 "Simula viaggio verso Roma (da Lido Centro)" to { viewModel.simulateRide(Direction.TO_ROMA); closeMenu() },
             )
         }
-        // Mappa nuova (MapLibre + OpenStreetMap), in prova accanto a quella Google:
-        // anche nella release (deciso 02/12), finché non la sostituisce.
-        val map = (if (newMap) "Torna alla mappa Google" else "Mappa nuova (prova)") to {
-            viewModel.toggleNewMap(); closeMenu()
-        }
-        return sim + map
     }
 
     /**

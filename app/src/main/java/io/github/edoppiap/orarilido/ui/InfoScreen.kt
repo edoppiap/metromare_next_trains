@@ -168,10 +168,7 @@ private val INFO_LINKS = mapOf(
     ),
 )
 
-/**
- * Riquadro "In prova": voci temporanee (simulatore di Go nella build di prova;
- * la mappa nuova anche nella release, finché non sostituisce quella Google).
- */
+/** Riquadro "In prova": voci temporanee (simulatore di Go, solo nella build di prova). */
 @Composable
 private fun DebugList(actions: List<Pair<String, () -> Unit>>) {
     val colors = MaterialTheme.colorScheme
@@ -417,8 +414,7 @@ private val INFO_TEXTS = mapOf(
         Solo le tue scelte: ultima stazione usata, stazioni preferite, "Vicina/Preferite", "a piedi/in bici", le fermate scelte in treno e le impostazioni. Nessuna coordinata. Preferite e fermate si cancellano dalle Impostazioni, tutto il resto disinstallando l'app.
 
         Connessioni a internet
-        La mappa è fornita da Google Maps: per mostrarla il telefono scarica le immagini della zona inquadrata dai server di Google, che ricevono dati tecnici come l'indirizzo IP e l'area visualizzata, secondo l'informativa di Google (policies.google.com/privacy).
-        La mappa nuova (in prova) invece scarica da GitHub, una volta sola, un unico file con le strade della zona di Roma (dati OpenStreetMap), uguale per tutti: non rivela quale zona guardi. Il file resta nella memoria temporanea (cache) del telefono; se Android la svuota, si riscarica. Una volta al giorno l'app controlla se ne esiste una versione aggiornata.
+        La mappa è disegnata dall'app con i dati di OpenStreetMap. Le strade della zona di Roma arrivano da GitHub in un unico file, uguale per tutti, scaricato una volta sola: non rivela quale zona guardi. Il file resta nella memoria temporanea (cache) del telefono; se Android la svuota, si riscarica. Una volta al giorno l'app controlla se ne esiste una versione aggiornata.
         Gli avvisi Cotral (scioperi, guasti, lavori) arrivano da GitHub, dove un programma li copia ogni mezz'ora dal sito di Cotral: l'app scarica un semplice file, uguale per tutti, senza inviare alcun dato (né posizione né altro). GitHub vede solo l'indirizzo IP, come per qualunque pagina web. In futuro da lì potrà arrivare anche l'orario aggiornato.
         L'app ricorda solo quali avvisi hai già visto o tolto, per spegnere il pallino rosso.
 
@@ -483,7 +479,7 @@ private val INFO_TEXTS = mapOf(
         © OpenStreetMap contributors, dati disponibili con licenza ODbL (openstreetmap.org/copyright).
 
         Mappa
-        Google Maps. Mappa nuova (in prova): © OpenStreetMap contributors (ODbL), disegnata dall'app con MapLibre; caratteri Noto Sans (licenza OFL).
+        © OpenStreetMap contributors, dati disponibili con licenza ODbL (openstreetmap.org/copyright). Disegnata dall'app con MapLibre (licenza BSD); caratteri Noto Sans (licenza OFL).
 
         Alba e tramonto
         Calcolati sul telefono con la formula semplificata della NOAA.

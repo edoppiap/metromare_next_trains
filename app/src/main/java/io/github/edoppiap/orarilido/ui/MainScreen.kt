@@ -367,7 +367,7 @@ private fun MapLayer(
     onStartGo: () -> Unit,
     resetKey: Int,
 ) {
-    // Velocità: creare la mappa Google costa centinaia di ms. Per non
+    // Velocità: creare la mappa costa centinaia di ms. Per non
     // ritardare gli orari, al primo fotogramma c'è solo lo sfondo;
     // la mappa viene creata subito DOPO che gli orari sono a schermo.
     var showMap by remember { mutableStateOf(false) }
@@ -389,24 +389,15 @@ private fun MapLayer(
         val vaiSpace by androidx.compose.animation.core.animateFloatAsState(
             if (state.canGo) vaiSpacePx else 0f, tween(300), label = "vaiSpace",
         )
-        if (showMap && state.newMap) {
-            // Solo build di prova: la mappa nuova (per ora solo linea e stazioni).
+        if (showMap) {
+            // Mappa disegnata da noi (MapLibre + OpenStreetMap), vedi OsmLineMap.
             OsmLineMap(
                 stations = state.stations,
                 highlightedIds = state.highlightedIds,
                 night = mapNight,
                 bottomPadding = bottomPadding,
-                onMapGesture = onMapGesture,
-                onStationClick = onStationClick,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else if (showMap) {
-            LineMap(
-                stations = state.stations,
-                highlightedIds = state.highlightedIds,
-                night = mapNight,
-                bottomPadding = bottomPadding,
                 controlsLift = { controlsLift() + vaiSpace.roundToInt() },
+                sheetLift = { controlsLift() },
                 userLocation = state.userLocation,
                 nearestStation = state.nearestStation,
                 travelMode = state.travelMode,

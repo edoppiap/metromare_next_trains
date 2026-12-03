@@ -49,7 +49,7 @@ PAL = {
         "noSw": {"major": "#bfc9d3", "secondary": "#dde3e9", "tertiary": "#e2e7ec"}, "curb": "#ffffff",
         # percorsi pedonali: grigio medio (02/12: #66737f era "troppo scuro")
         "halo": "#ffffff", "foot": "#939fab", "sidewalk": "#a9b3bd", "cycle": "#12876e", "steps": "#7f8b97",
-        "bridgeCase": "#4f5b66", "dirt": "#8a7b5c", "rail": "#aab4be", "railDash": "#eef1f4",
+        "bridgeCase": "#4f5b66", "shadow": "#1e2a36", "shadowOpacity": 0.35, "dirt": "#8a7b5c", "rail": "#aab4be", "railDash": "#eef1f4",
         "crossFill": "#ffffff", "crossStroke": "#66737f", "entrance": "#0077b3",
         "label": "#4f5b66", "labelBig": "#34414d", "labelHalo": "#f2f5f8", "place": "#5f6b76",
     },
@@ -65,7 +65,7 @@ PAL = {
         "casing": {"major": "#33404c", "living": "#4c6073", "pedestrian": "#4c6073"},
         "noSw": {"major": "#1d252d", "secondary": "#222a32", "tertiary": "#262f38"}, "curb": "#55636f",
         "halo": "#12171c", "foot": "#93a1ae", "sidewalk": "#6f7c88", "cycle": "#3ec5a0", "steps": "#b4c0cb",
-        "bridgeCase": "#b4c0cb", "dirt": "#a8997a", "rail": "#3a444e", "railDash": "#12171c",
+        "bridgeCase": "#b4c0cb", "shadow": "#000000", "shadowOpacity": 0.6, "dirt": "#a8997a", "rail": "#3a444e", "railDash": "#12171c",
         "crossFill": "#12171c", "crossStroke": "#b4c0cb", "entrance": "#4fb0e3",
         "label": "#a4afba", "labelBig": "#d0d8df", "labelHalo": "#0f1418", "place": "#8b97a3",
     },
@@ -110,32 +110,35 @@ def px_stops(stops):
 
 
 # larghezza vera della carreggiata in metri: width, se no corsie, se no tipica per classe
-WM = ["max", 2.5, ["min", 40, ["case",
-      ["has", "width"], ["to-number", ["get", "width"], 6],
-      ["has", "lanes"], ["+", ["*", ["to-number", ["get", "lanes"], 2], 3.3], 1],
-      ["match", ["get", "class"],
-       "major", ["case", ["has", "oneway"], 7.5, 13],
-       "secondary", ["case", ["has", "oneway"], 7, 9],
-       "tertiary", ["case", ["has", "oneway"], 6.5, 8],
-       "minor", ["case", ["has", "oneway"], 4.5, 6],
-       "living", 5, "pedestrian", 6, "service", ["case", ["has", "oneway"], 3.5, 4], "aisle", 3.5,
-       6]]]]
+_LANES = [["has", "lanes"], ["+", ["*", ["to-number", ["get", "lanes"], 2], 3.3], 1],
+          ["match", ["get", "class"],
+           "major", ["case", ["has", "oneway"], 7.5, 13],
+           "secondary", ["case", ["has", "oneway"], 7, 9],
+           "tertiary", ["case", ["has", "oneway"], 6.5, 8],
+           "minor", ["case", ["has", "oneway"], 4.5, 6],
+           "living", 5, "pedestrian", 6, "service", ["case", ["has", "oneway"], 3.5, 4], "aisle", 3.5,
+           6]]
+WM = ["max", 2.5, ["min", 40, ["case", ["has", "width"], ["to-number", ["get", "width"], 6], *_LANES]]]
+# Ponti: SENZA il tag width. Su OSM il ponte ha spesso la larghezza misurata e la
+# strada accanto no: il ponte veniva più largo o più stretto e sembrava una cosa a
+# parte (02/12, l'utente: "dalla strada quasi non ti accorgi che sei su un ponte").
+WM_BRIDGE = ["max", 2.5, ["min", 40, ["case", *_LANES]]]
 
 
-def road_px_at(z, extra=0.0):
+def road_px_at(z, extra=0.0, wm=None):
     """Larghezza strada (px) a zoom MapLibre z: max(minimo della classe, metri veri)."""
     minw = ["match", ["get", "class"]]
     for c in VCLASSES:
         minw += [c, round(interp(MINW[c], z + 1), 3)]
     minw += [1]
-    e = ["max", minw, ["*", WM, round(k(z), 8)]]
+    e = ["max", minw, ["*", wm or WM, round(k(z), 8)]]
     return ["+", e, extra] if extra else e
 
 
-def road_width(extra=0.0):
+def road_width(extra=0.0, wm=None):
     e = ["interpolate", ["exponential", 2], ["zoom"]]
     for z in ZOOMS:
-        e += [z, road_px_at(z, extra)]
+        e += [z, road_px_at(z, extra, wm)]
     return e
 
 
@@ -212,13 +215,28 @@ def build(theme):
     def vehicle(level_id, b, classes, top=False):
         f = ["all", road, cls_in(classes), brunnel(b)]
         tunnel = b == "tunnel"
+        bridge = b == "bridge"
+        # Ponti (02/12): devono sembrare la STESSA strada che continua.
+        #  - bordo con estremità dritte (quelle tonde facevano un "tondo" scuro sopra
+        #    la strada che continua), riempimento con estremità tonde: è dello
+        #    stesso colore della strada e la "cuce" senza lasciare segni;
+        #  - larghezza calcolata come per le strade (senza il tag width, vedi WM_BRIDGE);
+        #  - ombra sfumata lungo i lati, solo da vicino: si capisce che passa sopra.
+        cap = "butt" if tunnel or bridge else "round"
+        wm = WM_BRIDGE if bridge else None
+        if bridge:
+            add({"id": f"road-{level_id}-shadow", "type": "line", "source": src, "source-layer": "roads", "filter": f,
+                 "minzoom": ml(14.5),
+                 "layout": {"line-sort-key": rank, "line-join": "round", "line-cap": "butt"},
+                 "paint": {"line-color": P["shadow"], "line-width": road_width(7, wm), "line-blur": 5,
+                           "line-opacity": ["interpolate", ["linear"], ["zoom"], ml(14.5), 0, ml(15.5), P["shadowOpacity"]]}})
         add({"id": f"road-{level_id}-casing", "type": "line", "source": src, "source-layer": "roads", "filter": f,
-             "layout": {"line-sort-key": rank, "line-join": "round", "line-cap": "butt" if tunnel else "round"},
-             "paint": {"line-color": P["foot"] if top else match_class(P["casing"]), "line-width": road_width(1.4),
+             "layout": {"line-sort-key": rank, "line-join": "round", "line-cap": cap},
+             "paint": {"line-color": P["foot"] if top else match_class(P["casing"]), "line-width": road_width(1.4, wm),
                        **({"line-dasharray": [2, 1.5]} if tunnel else {})}})
         add({"id": f"road-{level_id}", "type": "line", "source": src, "source-layer": "roads", "filter": f,
              "layout": {"line-sort-key": rank, "line-join": "round", "line-cap": "round"},
-             "paint": {"line-color": match_class(P["fill"]), "line-width": road_width(),
+             "paint": {"line-color": match_class(P["fill"]), "line-width": road_width(0, wm),
                        "line-opacity": (0.8 if top else 0.45) if tunnel else 1}})
 
     def paths(level_id, b):
@@ -228,6 +246,11 @@ def build(theme):
         footish = ["all", base, cls_in(["foot", "cycle", "steps"])]
         paved = ["!", ["get", "unpaved"]]
         if b == "bridge":
+            add({"id": f"path-{level_id}-shadow", "type": "line", "source": src, "source-layer": "roads", "filter": footish,
+                 "minzoom": ml(14.5),
+                 "paint": {"line-color": P["shadow"], "line-opacity": P["shadowOpacity"],
+                           "line-width": px_stops([(g, w + 6) for g, w in FOOTW]),
+                           "line-blur": 2.5, "line-translate": [1, 1.5]}})
             add({"id": f"path-{level_id}-bridgecase", "type": "line", "source": src, "source-layer": "roads", "filter": footish,
                  "paint": {"line-color": P["bridgeCase"], "line-width": px_stops([(g, w + 3.4) for g, w in FOOTW])}})
         # alone chiaro solo sotto i percorsi pavimentati (sull'erba lo sterrato resta "di terra");
@@ -289,17 +312,27 @@ def build(theme):
     add({"id": "rail-dash", "type": "line", "source": src, "source-layer": "rail", "minzoom": ml(14.5),
          "filter": ["!=", ["get", "brunnel"], "tunnel"],
          "paint": {"line-color": P["railDash"], "line-width": px_stops([(14.5, 1), (18, 1.6)]), "line-dasharray": [4, 4]}})
-    vehicle("bridge", "bridge", VCLASSES)
-    paths("bridge", "bridge")
-    # ---- qui l'app inserisce linea Metromare, stazioni, percorso, cerchi...
-    add({"id": "app-overlay-anchor", "type": "background", "layout": {"visibility": "none"}, "paint": {}})
-    # sottopassi delle strade piccole e pedonali: SOPRA strade, binari e linea blu (dicono dove si passa)
+    # Sottopassi delle strade piccole e pedonali: SOPRA strade e binari (dicono dove
+    # si passa, es. il sottopasso pedonale di piazza del Villaggio sotto via del Mare)
+    # ma SOTTO la linea blu: la linea sta sempre sopra, come un ponte (02/12: via
+    # Morelli, unica segnata "tunnel" su OSM, era l'unica strada sopra la linea).
     vehicle("tunnel-small", "tunnel", [c for c in VCLASSES if c not in BIG], top=True)
     paths("tunnel", "tunnel")
+    # ---- qui l'app inserisce linea Metromare, stazioni, percorso, cerchi...
+    add({"id": "app-overlay-anchor", "type": "background", "layout": {"visibility": "none"}, "paint": {}})
+    # Ponti SOPRA la linea blu (02/12): dove una strada o una passerella scavalca
+    # la Metromare, sopra c'è la strada (ed è lì che si attraversa). I pallini
+    # delle stazioni l'app li mette sopra a tutto.
+    vehicle("bridge", "bridge", VCLASSES)
+    paths("bridge", "bridge")
     # Strisce come punti (highway=crossing): TOLTE il 02/12, restano solo i tratti
     # footway=crossing come tratteggio leggero (vedi paths()).
     add({"id": "entrances", "type": "circle", "source": src, "source-layer": "entrances", "minzoom": ml(15.5),
          "paint": {"circle-radius": 4, "circle-color": P["entrance"], "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.5}})
+    # ---- qui l'app mette la copia della linea "in primo piano" (03/12): da LONTANO
+    # la linea sta SOPRA ponti e passerelle (niente "interruzioni"),
+    # da vicino resta quella sotto i ponti.
+    add({"id": "app-overlay-top-anchor", "type": "background", "layout": {"visibility": "none"}, "paint": {}})
 
     # ---- scritte
     halo = {"text-halo-color": P["labelHalo"], "text-halo-width": 1.6}

@@ -302,7 +302,7 @@ private fun ToggleText(text: String, color: Color) {
 /**
  * Riquadro che mostra come sarà la mappa: terreno, acqua, strade, linea blu.
  * In "Auto" due riquadri affiancati: di giorno e di notte.
- * I colori imitano gli stili veri (res/raw/map_style_light/dark.json).
+ * I colori imitano gli stili veri (tools/map/style.py → assets/map/style_*.json).
  */
 @Composable
 private fun MapPreview(theme: MapTheme) {

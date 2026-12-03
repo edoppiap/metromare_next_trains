@@ -1,6 +1,6 @@
 import java.util.Properties
 
-// Legge local.properties (escluso da git): contiene la chiave Google Maps.
+// Legge local.properties (escluso da git): contiene i dati della chiave di firma.
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -26,9 +26,6 @@ android {
         versionName = "0.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        // La chiave finisce nel manifest al posto di ${MAPS_API_KEY}.
-        manifestPlaceholders["MAPS_API_KEY"] = localProperties.getProperty("MAPS_API_KEY", "")
     }
 
     // Chiave di firma della release. Il file .jks e la sua password NON sono nel
@@ -84,8 +81,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.datastore.preferences)
-    implementation(libs.maps.compose)
-    // Mappa nostra (dati OpenStreetMap, piastrelle offline): sostituirà Google Maps.
+    // Mappa (dati OpenStreetMap, piastrelle scaricate una volta): al posto di Google Maps dal 02/12.
     implementation(libs.maplibre)
     implementation(libs.play.services.location)
     constraints {

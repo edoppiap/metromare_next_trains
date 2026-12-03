@@ -45,6 +45,18 @@ object MapTiles {
     private val mutex = Mutex()
 
     /**
+     * Solo la copia già scaricata, senza rete (un elenco di file: pochi ms).
+     * Serve PRIMA del primo stile: senza, la mappa partiva con lo stile "base" e
+     * poco dopo ricaricava tutto con quello completo (mappa lenta ad arrivare, 03/12).
+     */
+    suspend fun cached(context: Context): File? = current.value ?: withContext(Dispatchers.IO) {
+        File(context.cacheDir, "map").listFiles().orEmpty()
+            .filter { MapManifest.versionOf(it.name) != null }
+            .maxByOrNull { it.lastModified() }
+            ?.also { if (current.value == null) current.value = it }
+    }
+
+    /**
      * Trova la copia già scaricata e, se è passato un giorno dall'ultimo
      * controllo (o non c'è nessuna copia), guarda se ce n'è una nuova e la
      * scarica. Restituisce il file disponibile alla fine (null = ancora niente,
@@ -69,7 +81,13 @@ object MapTiles {
         if (current.value == null && local != null) current.value = local
 
         val now = System.currentTimeMillis()
-        if (local != null && now - checked.lastModified() < CHECK_EVERY_MS) return local
+        // Dopo un aggiornamento dell'app si ricontrolla subito (03/12: una mappa
+        // pubblicata a mano non arrivava fino al giorno dopo).
+        val updatedAt = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+        }.getOrDefault(0L)
+        val fresh = now - checked.lastModified() < CHECK_EVERY_MS && checked.lastModified() > updatedAt
+        if (local != null && fresh) return local
 
         val manifest = fetchManifest() ?: return local
         checked.writeText("")           // scrivere = aggiornare la data del controllo

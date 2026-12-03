@@ -1,9 +1,11 @@
 """
 Il MARE per la mappa dell'app: in OpenStreetMap il mare non è un'area ma
 solo la linea di costa (natural=coastline), con la terra a SINISTRA e il
-mare a DESTRA nel verso in cui è disegnata. Questo script prende i tratti di
-costa dentro il riquadro della mappa, li unisce in un'unica linea e la chiude
-verso sud-ovest (il mare di Ostia), scrivendo un poligono GeoJSON.
+mare a DESTRA nel verso in cui è disegnata. Questo script prende TUTTA la
+costa del Lazio contenuta nell'estratto (da Montalto a Formia), la unisce in
+un'unica linea e la chiude molto al largo verso sud-ovest, scrivendo un
+poligono GeoJSON. Così allontanando lo zoom il mare non finisce in un
+rettangolo (02/12: col solo riquadro delle piastrelle "il mare è troppo piccolo").
 
 Uso:  py -I tools/map/sea.py fonti/osm/lazio-latest.osm.pbf app/src/main/assets/map/sea.geojson
 """
@@ -14,8 +16,33 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from osm_pbf import iter_nodes, iter_ways  # noqa: E402
 
-# stesso riquadro delle piastrelle (--bounds di Planetiler), con un margine
-W, S, E, N = 12.22 - 0.05, 41.68 - 0.05, 12.66 + 0.05, 42.02 + 0.05
+# Chiusura al largo: bordo ovest e sud del poligono, ben oltre ciò che si vede.
+W, S = 9.5, 39.5
+# Semplificazione della costa: tolleranza ~3 m (invisibile, file molto più leggero).
+TOL = 0.00003
+
+
+def simplify(pts, tol):
+    """Douglas-Peucker senza ricorsione: tiene solo i punti che spostano la
+    linea di più di [tol] gradi."""
+    keep = [False] * len(pts)
+    keep[0] = keep[-1] = True
+    stack = [(0, len(pts) - 1)]
+    while stack:
+        a, b = stack.pop()
+        (x1, y1), (x2, y2) = pts[a], pts[b]
+        dx, dy = x2 - x1, y2 - y1
+        n = (dx * dx + dy * dy) ** 0.5
+        best, idx = 0.0, -1
+        for i in range(a + 1, b):
+            x, y = pts[i]
+            d = abs(dy * (x - x1) - dx * (y - y1)) / n if n else ((x - x1) ** 2 + (y - y1) ** 2) ** 0.5
+            if d > best:
+                best, idx = d, i
+        if best > tol:
+            keep[idx] = True
+            stack += [(a, idx), (idx, b)]
+    return [p for p, k in zip(pts, keep) if k]
 
 
 def main():
@@ -27,9 +54,7 @@ def main():
             need.update(refs)
     pts = {nid: (lon, lat) for nid, lat, lon, _ in iter_nodes(pbf) if nid in need}
 
-    # solo i tratti che toccano il riquadro
-    inside = lambda p: W <= p[0] <= E and S <= p[1] <= N
-    parts = [r for r in ways if any(n in pts and inside(pts[n]) for n in r)]
+    parts = [r for r in ways if all(n in pts for n in r)]
 
     # unisco i tratti che si toccano (fine di uno = inizio dell'altro)
     chains = []
@@ -50,8 +75,7 @@ def main():
                 break
         chains.append(chain)
     coast = max(chains, key=len)   # la costa vera; gli altri sono isolotti e moli
-    line = [pts[n] for n in coast if n in pts]
-    line = [p for p in line if inside(p)]
+    line = simplify([pts[n] for n in coast], TOL)
     print(f"costa: {len(chains)} tratti, il più lungo ha {len(line)} punti "
           f"da {line[0]} a {line[-1]}")
 
