@@ -254,8 +254,12 @@ def merge_chains(edges, protected=frozenset()):
     changed = True
     while changed:
         changed = False
-        for n, lst in list(by_node.items()):
-            lst = [i for i in lst if alive[i]]
+        # Lista RILETTA a ogni nodo (non una copia presa all'inizio del giro):
+        # un'unione aggiorna la lista dell'altro capo, e con la copia vecchia un
+        # incrocio a 3 sembrava a 2 → il terzo arco restava staccato (03/12,
+        # sottopasso di Lido Centro).
+        for n in list(by_node):
+            lst = [i for i in by_node[n] if alive[i]]
             by_node[n] = lst
             if len(lst) != 2 or lst[0] == lst[1] or n in protected:
                 continue
