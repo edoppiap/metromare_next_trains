@@ -1,6 +1,14 @@
 {
-  "updated": "2026-11-30T17:09",
+  "updated": "2026-12-04T06:52",
   "alerts": [
+    {
+      "id": 6103,
+      "modified": "2026-12-04T06:12:30",
+      "level": "urgente",
+      "title": "Metromare – servizio interrotto per problemi infrastruttura gestita da Astral. Attivati bus sostitutivi",
+      "link": "https://cotralspa.it/avvisi/metromare-servizio-momentaneamente-interrotto-per-guasto-attivati-bus-sostitutivi/",
+      "end": null
+    },
     {
       "id": 5961,
       "modified": "2026-11-30T15:56:36",
