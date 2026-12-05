@@ -1,18 +1,6 @@
 {
-  "updated": "2026-12-04T23:27",
+  "updated": "2026-12-05T04:49",
   "alerts": [
-    {
-      "id": 6007,
-      "modified": "2026-12-04T22:19:18",
-      "level": "urgente",
-      "title": "Sciopero Venerdì 4 dicembre",
-      "link": "https://cotralspa.it/avvisi/sciopero-venerdi-4-dicembre/",
-      "end": "2026-12-04T23:59:00",
-      "trainStrikeBands": [
-        "08:30-16:59",
-        "20:00-23:59"
-      ]
-    },
     {
       "id": 6103,
       "modified": "2026-12-04T09:17:43",
