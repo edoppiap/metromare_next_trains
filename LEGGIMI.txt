@@ -1,0 +1,3 @@
+Ramo automatico: mappa dell'app Orari Metromare (piastrelle PMTiles).
+Dati © OpenStreetMap contributors, licenza ODbL (https://www.openstreetmap.org/copyright).
+Generato da tools/map/publish.py: non modificare a mano.
