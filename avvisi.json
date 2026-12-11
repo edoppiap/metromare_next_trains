@@ -1,14 +1,6 @@
 {
-  "updated": "2026-12-11T05:44",
+  "updated": "2026-12-11T22:54",
   "alerts": [
-    {
-      "id": 6114,
-      "modified": "2026-12-11T05:44:04",
-      "level": "urgente",
-      "title": "Metromare – intera tratta interrotta per problemi all’infrastruttura gestita da Astral – Attivati bus sostitutivi",
-      "link": "https://cotralspa.it/avvisi/metromare-intera-tratta-interrotta-per-problemi-allinfrastruttura-gestita-da-astral-attivati-bus-sostitutivi/",
-      "end": null
-    },
     {
       "id": 5961,
       "modified": "2026-12-05T08:38:05",
@@ -20,6 +12,14 @@
         "08:30-16:59",
         "20:00-23:59"
       ]
+    },
+    {
+      "id": 6114,
+      "modified": "2026-12-11T15:31:06",
+      "level": "notizia",
+      "title": "Metromare – Il servizio riprende sull’intera tratta con il primo treno da Colombo alle ore 15.00",
+      "link": "https://cotralspa.it/avvisi/metromare-intera-tratta-interrotta-per-problemi-allinfrastruttura-gestita-da-astral-attivati-bus-sostitutivi/",
+      "end": null
     },
     {
       "id": 5935,
